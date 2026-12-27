@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flappy Bird – Zorlu Uçuş</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#eaf7fb;font-family:system-ui,Arial;display:flex;justify-content:center;align-items:center;padding:18px;color:#18313b}
+main{width:min(100%,430px);text-align:center}.top{display:flex;justify-content:space-between;align-items:center;margin:0 auto 12px;font-weight:900;font-size:20px}
+.score{background:white;border-radius:12px;padding:9px 15px;box-shadow:0 2px 8px #0001}
+.stage{position:relative;width:100%;overflow:hidden;border-radius:18px;box-shadow:0 8px 25px #173b4a30;background:#78d9ed}
+canvas{display:block;width:100%;height:auto;touch-action:manipulation}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;padding:20px;background:#102b3970;color:white}
+.overlay h1{font-size:32px;margin:0}.overlay p{margin:0;font-weight:700}
+button{border:0;border-radius:12px;padding:12px 22px;font-weight:900;font-size:16px;background:#e9b83e;color:#39270b;cursor:pointer}
+.controls{display:flex;justify-content:center;gap:12px;margin:13px 0}.controls button:first-child{background:#3caa69;color:white}.controls button:last-child{background:#fff;color:#18313b}
+.hint{font-size:13px;opacity:.75}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><span>🐤 FLAPPY BIRD</span><span class="score">PUAN: <span id="score">0</span></span></div>
+ <div class="stage">
+  <canvas id="game" width="390" height="560" aria-label="Flappy Bird oyun alanı"></canvas>
+  <div class="overlay" id="overlay"><div style="font-size:52px">🐤</div><h1 id="title">FLAPPY BIRD</h1><p id="desc">Borulara çarpmadan uçabilir misin?</p><button id="start">OYUNA BAŞLA</button><small>SPACE veya dokunarak uç!</small></div>
+ </div>
+ <div class="controls"><button id="jump">⬆ UÇ!</button><button id="restart">↻ Yeniden başlat</button></div>
+ <div class="hint">KLAVYE: SPACE / ↑ &nbsp; • &nbsp; TELEFON: EKRANA DOKUN</div>
+ <p id="status">Başlamak için düğmeye bas!</p>
+</main>
+<script>
+(()=> {
+const c=document.getElementById('game'),ctx=c.getContext('2d'),W=390,H=560,ground=510;
+const scoreEl=document.getElementById('score'),overlay=document.getElementById('overlay');
+const title=document.getElementById('title'),desc=document.getElementById('desc'),status=document.getElementById('status');
+let bird,pipes,score,frame,state='ready',speed,gap,last=0,raf=0;
+function reset(){bird={x:95,y:245,vy:0,r:14};pipes=[];score=0;frame=0;speed=2.6;gap=165;scoreEl.textContent='0';}
+function start(){reset();state='play';overlay.style.display='none';status.textContent='Uç bakalım!';last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
+function end(){state='over';overlay.style.display='flex';title.textContent='OYUN BİTTİ!';desc.textContent='Puanın: '+score+' • Tekrar deneyelim mi?';document.getElementById('start').textContent='TEKRAR OYNA';status.textContent='💥 Çarptın!';}
+function flap(){if(state==='play')bird.vy=-6.5;else start();}
+function addPipe(){let top=65+Math.random()*245;pipes.push({x:410,top,bottom:top+gap,passed:false});}
+function draw(){
+ let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#67d4ed');sky.addColorStop(1,'#d0f6d9');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#ffffff70';[[45,85,30],[230,145,22],[320,65,28]].forEach(([x,y,r])=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.arc(x+r,y-9,r*.8,0,Math.PI*2);ctx.fill()});
+ pipes.forEach(p=>{ctx.fillStyle='#238c45';ctx.fillRect(p.x,0,58,p.top-22);ctx.fillRect(p.x-5,p.top-22,68,22);ctx.fillRect(p.x,p.bottom,58,ground-p.bottom);ctx.fillRect(p.x-5,p.bottom,68,22);ctx.fillStyle='#53c76c';ctx.fillRect(p.x+8,0,8,p.top-22);ctx.fillRect(p.x+8,p.bottom,8,ground-p.bottom);});
+ ctx.fillStyle='#a9db63';ctx.fillRect(0,ground,W,50);ctx.fillStyle='#6baf43';for(let x=0;x<W;x+=25)ctx.fillRect(x,ground+8,12,5);
+ ctx.save();ctx.translate(bird.x,bird.y);ctx.rotate(Math.max(-.5,Math.min(.8,bird.vy*.07)));
+ ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(0,0,bird.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f59c2c';ctx.beginPath();ctx.ellipse(-7,5,9,5,-.3,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='white';ctx.beginPath();ctx.arc(6,-5,6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#222';ctx.beginPath();ctx.arc(8,-5,2.5,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#f47724';ctx.beginPath();ctx.moveTo(12,1);ctx.lineTo(24,5);ctx.lineTo(12,9);ctx.fill();ctx.restore();
+}
+function loop(t){if(state!=='play')return;if(!last)last=t;let dt=Math.min((t-last)/16.67,2);last=t;frame+=dt;bird.vy+=.34*dt;bird.y+=bird.vy*dt;speed=2.6+Math.min(score*.12,2.8);
+ if(frame>100){addPipe();frame=0;}
+ pipes.forEach(p=>{p.x-=speed*dt;if(!p.passed&&p.x+58<bird.x){p.passed=true;score++;scoreEl.textContent=score;gap=Math.max(118,165-score*2);}
+ if(bird.x+bird.r>p.x&&bird.x-bird.r<p.x+58&&(bird.y-bird.r<p.top||bird.y+bird.r>p.bottom))end();});
+ pipes=pipes.filter(p=>p.x>-75);if(bird.y-bird.r<0||bird.y+bird.r>ground)end();draw();if(state==='play')raf=requestAnimationFrame(loop);}
+document.getElementById('start').addEventListener('click',start);document.getElementById('restart').addEventListener('click',start);document.getElementById('jump').addEventListener('click',flap);
+c.addEventListener('pointerdown',e=>{e.preventDefault();flap();});
+window.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(!e.repeat)flap();}});
+reset();draw();
+})();
+</script>
+</body></html>
